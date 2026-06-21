@@ -1,0 +1,5 @@
+fastapi==0.103.2
+uvicorn==0.23.2
+yt-dlp==2026.6.9
+spotdl==4.5.0
+python-multipart==0.0.32

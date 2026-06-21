@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: unisave
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd backend && python main.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12
+    disk:
+      name: downloads
+      mountPath: /opt/render/project/src/backend/downloads
+      sizeGB: 1

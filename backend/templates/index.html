@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UniSave v1.0</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: #000000; color: #cccccc;
+    font-family: 'Share Tech Mono', 'Courier New', monospace;
+    min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    padding: 20px; position: relative; overflow: hidden;
+}
+body::before {
+    content: ''; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 2px);
+    pointer-events: none; z-index: 100;
+}
+body::after {
+    content: ''; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.8) 100%);
+    pointer-events: none; z-index: 99;
+}
+.terminal {
+    width: 100%; max-width: 860px; border: 2px solid #888888;
+    position: relative; z-index: 10;
+    box-shadow: 0 0 15px rgba(255,255,255,0.05), inset 0 0 15px rgba(255,255,255,0.02);
+    background: #0a0a0a;
+}
+.terminal-header {
+    background: #111111; border-bottom: 1px solid #444444;
+    padding: 10px 16px; display: flex; justify-content: space-between; align-items: center;
+    user-select: none;
+}
+.terminal-title { color: #aaaaaa; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+.terminal-dots { display: flex; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #444444; opacity: 0.5; }
+.dot:hover { opacity: 1; }
+.terminal-body { padding: 24px 20px; }
+.boot-text { color: #aaaaaa; font-size: 13px; line-height: 1.8; margin-bottom: 20px; }
+.boot-text .highlight { color: #ffffff; font-weight: bold; }
+.boot-text .dim { opacity: 0.3; }
+.cursor-blink { animation: blink 1s step-end infinite; color: #ffffff; }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.input-area { margin-top: 12px; }
+.prompt-line { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 14px; }
+.prompt { color: #ffffff; white-space: nowrap; }
+.url-input {
+    flex: 1; background: transparent; border: none; border-bottom: 1px solid #555555;
+    color: #cccccc; font-family: 'Share Tech Mono', monospace; font-size: 14px;
+    padding: 6px 4px; outline: none; caret-color: #ffffff;
+}
+.url-input:focus { border-bottom-color: #ffffff; }
+.url-input::placeholder { color: rgba(255,255,255,0.2); }
+
+.scan-results {
+    margin-top: 12px; padding: 12px; border: 1px solid #333333;
+    background: rgba(255,255,255,0.02); display: none; font-size: 12px; line-height: 1.7;
+}
+.scan-results .info-row { display: flex; gap: 8px; padding: 2px 0; }
+.scan-results .label { color: #666666; min-width: 80px; }
+.scan-results .value { color: #cccccc; }
+.scan-results .section-title {
+    color: #ffffff; margin: 8px 0 4px 0; font-size: 11px; letter-spacing: 1px;
+    text-transform: uppercase; border-bottom: 1px solid #333333; padding-bottom: 3px;
+}
+.scan-results .format-item {
+    display: flex; gap: 8px; padding: 1px 0 1px 10px; border-left: 1px solid #444444; margin: 2px 0;
+}
+.format-item .res { color: #ffffff; min-width: 70px; }
+.format-item .codec { color: #888888; min-width: 70px; }
+.format-item .ext { color: #666666; min-width: 40px; }
+.format-item .size { color: #555555; }
+.format-item.selected { border-left-color: #ffffff; background: rgba(255,255,255,0.05); }
+.format-item:hover { background: rgba(255,255,255,0.05); cursor: pointer; }
+.codec-note { color: #666666; font-size: 11px; margin-top: 4px; padding-left: 10px; }
+
+.options-row { display: flex; gap: 12px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
+.option-group { display: flex; align-items: center; gap: 8px; }
+.option-label { color: #888888; font-size: 12px; }
+.option-select {
+    background: #111111; border: 1px solid #444444; color: #cccccc;
+    font-family: 'Share Tech Mono', monospace; font-size: 12px; padding: 4px 8px; outline: none; cursor: pointer;
+}
+.option-select option { background: #0a0a0a; color: #cccccc; }
+.option-select:focus { border-color: #ffffff; }
+
+.btn {
+    background: transparent; border: 1px solid #666666; color: #aaaaaa;
+    font-family: 'Share Tech Mono', monospace; font-size: 13px; padding: 8px 20px;
+    cursor: pointer; transition: all 0.15s; text-transform: uppercase; letter-spacing: 1px;
+}
+.btn:hover { background: #ffffff; color: #000000; border-color: #ffffff; }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.2; cursor: not-allowed; pointer-events: none; }
+.btn-download { border-color: #ffffff; color: #ffffff; }
+.btn-download:hover { background: #ffffff; color: #000000; }
+
+.output {
+    margin-top: 14px; border-top: 1px solid #222222; padding-top: 10px;
+    min-height: 50px; max-height: 250px; overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: #444444 #1a1a1a;
+}
+.output::-webkit-scrollbar { width: 4px; }
+.output::-webkit-scrollbar-track { background: #1a1a1a; }
+.output::-webkit-scrollbar-thumb { background: #444444; }
+.log-line { font-size: 13px; line-height: 1.6; padding: 2px 0; word-break: break-all; }
+.log-line .timestamp { opacity: 0.25; margin-right: 8px; }
+.log-line.success { color: #ffffff; }
+.log-line.error { color: #ff4444; }
+.log-line.info { color: #aaaaaa; }
+.log-line.system { color: #666666; }
+
+.progress-bar-container { margin-top: 8px; display: none; }
+.progress-bar { height: 3px; background: #1a1a1a; border: 1px solid #444444; position: relative; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: #ffffff; width: 0%; transition: width 0.3s; }
+.progress-text { font-size: 11px; color: #888888; margin-top: 4px; }
+
+@media (max-width: 600px) {
+    .terminal-body { padding: 14px 10px; }
+    .options-row, .prompt-line { flex-direction: column; align-items: stretch; }
+}
+</style>
+</head>
+<body>
+<div class="terminal">
+    <div class="terminal-header">
+        <span class="terminal-title">>_ Unisave v1.0 — terminal downloader</span>
+        <div class="terminal-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    </div>
+    <div class="terminal-body">
+        <div class="boot-text">
+            > UNISAVE SYSTEMS INITIALIZED <span class="highlight">[OK]</span><br>
+            > READY <span class="dim">// paste a URL to begin</span>
+        </div>
+
+        <div class="input-area">
+            <div class="prompt-line">
+                <span class="prompt">root@unisave:~$</span>
+                <input type="text" class="url-input" id="urlInput" placeholder="Paste YouTube or Spotify URL here..." autofocus>
+            </div>
+
+            <!-- Main results panel -->
+            <div class="scan-results" id="scanResults">
+                <!-- Basic info (shared) -->
+                <div class="info-row"><span class="label">TITLE:</span><span class="value" id="mediaTitle">-</span></div>
+                <div id="ytExtra">
+                    <div class="info-row"><span class="label">CHANNEL:</span><span class="value" id="vidChannel">-</span></div>
+                    <div class="info-row"><span class="label">DURATION:</span><span class="value" id="vidDuration">-</span></div>
+                </div>
+
+                <!-- YouTube format section -->
+                <div id="ytFormatSection">
+                    <div class="section-title">> video streams</div>
+                    <div id="videoFormats"></div>
+                    <div class="section-title">> audio streams</div>
+                    <div id="audioFormats"></div>
+                    <div class="codec-note">* Opus will be converted to MP3 on download</div>
+                </div>
+
+                <!-- YouTube options -->
+                <div id="ytOptions">
+                    <div class="options-row" style="margin-top:8px;">
+                        <div class="option-group">
+                            <span class="option-label">[format]</span>
+                            <select class="option-select" id="formatSelect">
+                                <option value="mp4">MP4 (video+audio)</option>
+                                <option value="mp3">MP3 (audio only)</option>
+                            </select>
+                        </div>
+                        <div class="option-group" id="qualityGroup">
+                            <span class="option-label">[quality]</span>
+                            <select class="option-select" id="qualitySelect"></select>
+                        </div>
+                        <div class="option-group" id="audioGroup" style="display:none;">
+                            <span class="option-label">[bitrate]</span>
+                            <select class="option-select" id="audioBitrate"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top:10px;">
+                    <button class="btn btn-download" id="downloadBtn" onclick="startDownload()">[ DOWNLOAD ]</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="progress-bar-container" id="progressContainer">
+            <div class="progress-bar"><div class="progress-bar-fill" id="progressFill"></div></div>
+            <div class="progress-text" id="progressText">Processing...</div>
+        </div>
+        <div class="output" id="output"></div>
+    </div>
+</div>
+
+<script>
+let detectedType = null;
+let dt;
+
+function ts() { const n=new Date(); return n.toLocaleTimeString('en-US',{hour12:false}); }
+function log(msg,type) {
+    if(!type)type='info';
+    const o=document.getElementById('output');
+    const l=document.createElement('div');
+    l.className='log-line '+type;
+    l.innerHTML='<span class="timestamp">['+ts()+']</span> '+msg;
+    o.appendChild(l); o.scrollTop=o.scrollHeight;
+}
+function sp(pct,txt) {
+    document.getElementById('progressContainer').style.display='block';
+    document.getElementById('progressFill').style.width=pct+'%';
+    document.getElementById('progressText').textContent=txt||pct+'%';
+}
+function hp() { document.getElementById('progressContainer').style.display='none'; }
+function fmtDur(s) { if(!s)return'-'; const m=Math.floor(s/60); return m+':'+(s%60).toString().padStart(2,'0'); }
+function fmtSz(b) { if(!b)return''; if(b>1e9)return(b/1e9).toFixed(1)+'GB'; if(b>1e6)return(b/1e6).toFixed(1)+'MB'; if(b>1e3)return(b/1e3).toFixed(0)+'KB'; return b+'B'; }
+function codecName(c) {
+    if(!c)return'-';
+    if(c.includes('opus'))return'Opus';
+    if(c.includes('mp4a.40.2'))return'AAC';
+    if(c.includes('mp4a.40.5'))return'HE-AAC';
+    if(c.includes('avc1'))return'H.264';
+    if(c.includes('vp9'))return'VP9';
+    if(c.includes('av01'))return'AV1';
+    return c;
+}
+
+function showYTSection() {
+    document.getElementById('ytExtra').style.display='block';
+    document.getElementById('spExtra').style.display='none';
+    document.getElementById('ytFormatSection').style.display='block';
+    document.getElementById('ytOptions').style.display='block';
+    document.getElementById('downloadBtn').textContent='[ DOWNLOAD ]';
+}
+
+function hideYTSection() {
+    document.getElementById('ytExtra').style.display='none';
+    document.getElementById('ytFormatSection').style.display='none';
+    document.getElementById('ytOptions').style.display='none';
+    document.getElementById('downloadBtn').textContent='[ DOWNLOAD MP3 ]';
+}
+
+document.getElementById('formatSelect').addEventListener('change',function(){
+    const m=this.value==='mp3';
+    document.getElementById('qualityGroup').style.display=m?'none':'block';
+    document.getElementById('audioGroup').style.display=m?'block':'none';
+});
+
+document.getElementById('urlInput').addEventListener('input',function(){
+    clearTimeout(dt); const v=this.value.trim();
+    document.getElementById('scanResults').style.display='none';
+    dt=setTimeout(()=>{if(v.length>10)detectURL(v);},600);
+});
+document.getElementById('urlInput').addEventListener('keydown',function(e){
+    if(e.key==='Enter'){const v=this.value.trim();if(v)detectURL(v);}
+});
+
+async function detectURL(url) {
+    if(!url||url.length<10)return;
+    try {
+        const p=new URLSearchParams({url});
+        const r=await fetch('/api/detect?'+p,{method:'POST'});
+        const d=await r.json();
+        detectedType=d.type;
+        if(d.type==='youtube') {
+            log('YouTube detected. Scanning...','info');
+            await scanYT(url);
+        } else if(d.type==='spotify') {
+            log('Spotify detected. Scanning...','info');
+            await scanSP(url);
+        }
+    } catch(e) {
+        log('Detection error: '+e.message,'error');
+    }
+}
+
+
+async function scanSP(url) {
+    try {
+        sp(20,'Scanning Spotify...');
+        const p=new URLSearchParams({url});
+        const r=await fetch('/api/scan/spotify?'+p,{method:'POST'});
+        if(!r.ok){const e=await r.json();throw new Error(e.detail||'Scan failed');}
+        const d=await r.json();
+        sp(100,'Ready');
+        
+        document.getElementById('scanResults').style.display='block';
+        hideYTSection();
+        document.getElementById('mediaTitle').textContent=d.title;
+        log('Track: "'+d.title+'"','success');
+        setTimeout(hp,1000);
+    } catch(e) {
+        log('Spotify scan error: '+e.message,'error');
+        hp();
+    }
+}
+
+async function scanYT(url) {
+    try {
+        sp(20,'Scanning YouTube...');
+        const p=new URLSearchParams({url});
+        const r=await fetch('/api/scan/youtube?'+p,{method:'POST'});
+        if(!r.ok){const e=await r.json();throw new Error(e.detail||'Scan failed');}
+        const d=await r.json();
+        sp(40,'Processing formats...');
+
+        document.getElementById('scanResults').style.display='block';
+        showYTSection();
+
+        document.getElementById('mediaTitle').textContent=d.title;
+        document.getElementById('vidChannel').textContent=d.channel;
+        document.getElementById('vidDuration').textContent=fmtDur(d.duration);
+
+        // Video formats
+        const vf=document.getElementById('videoFormats');
+        vf.innerHTML='';
+        if(d.video_formats.length===0) {
+            vf.innerHTML='<div class="format-item"><span class="res" style="color:#666;">No dedicated video streams</span></div>';
+        } else {
+            d.video_formats.forEach(f=>{
+                const el=document.createElement('div');
+                el.className='format-item';
+                el.onclick=()=>{
+                    document.querySelectorAll('#videoFormats .format-item').forEach(e=>e.classList.remove('selected'));
+                    el.classList.add('selected');
+                    document.getElementById('qualitySelect').value=f.resolution||f.note;
+                    log('Selected: '+f.resolution+'p ('+codecName(f.vcodec)+')','info');
+                };
+                const rt=f.resolution?f.resolution+'p':f.note;
+                const ft=f.fps?'@'+f.fps+'fps':'';
+                el.innerHTML='<span class="res">'+rt+(ft?' '+ft:'')+'</span><span class="codec">'+codecName(f.vcodec)+'</span><span class="ext">'+f.ext+'</span><span class="size">'+fmtSz(f.filesize)+'</span>';
+                vf.appendChild(el);
+            });
+        }
+
+        // Audio formats
+        const af=document.getElementById('audioFormats');
+        af.innerHTML='';
+        if(d.audio_formats.length===0) {
+            af.innerHTML='<div class="format-item"><span class="res" style="color:#666;">No dedicated audio streams</span></div>';
+        } else {
+            d.audio_formats.forEach(f=>{
+                const el=document.createElement('div');
+                el.className='format-item';
+                el.onclick=()=>{
+                    document.querySelectorAll('#audioFormats .format-item').forEach(e=>e.classList.remove('selected'));
+                    el.classList.add('selected');
+                    document.getElementById('audioBitrate').value=f.abr||'192';
+                    log('Selected: '+f.abr+'kbps ('+codecName(f.acodec)+')','info');
+                };
+                const ab=f.abr?f.abr+'kbps':'-';
+                el.innerHTML='<span class="res">'+ab+'</span><span class="codec">'+codecName(f.acodec)+'</span><span class="ext">'+f.ext+'</span><span class="size">'+fmtSz(f.filesize)+'</span>';
+                af.appendChild(el);
+            });
+        }
+
+        // Populate dropdowns
+        const qs=document.getElementById('qualitySelect'); qs.innerHTML='';
+        d.video_formats.forEach(f=>qs.appendChild(new Option(f.resolution?f.resolution+'p':f.note,f.resolution||f.note)));
+        const as=document.getElementById('audioBitrate'); as.innerHTML='';
+        d.audio_formats.forEach(f=>as.appendChild(new Option(f.abr?f.abr+'kbps ('+codecName(f.acodec)+')':'Default',f.abr||'192')));
+
+        sp(100,'Scan complete');
+        log('"'+d.title+'" — '+d.video_formats.length+' video / '+d.audio_formats.length+' audio formats','success');
+        setTimeout(hp,2000);
+    } catch(e) {
+        log('Scan error: '+e.message,'error');
+        hp();
+    }
+}
+
+async function startDownload() {
+    const url=document.getElementById('urlInput').value.trim();
+    if(!url){log('ERROR: No URL.','error');return;}
+    const btn=document.getElementById('downloadBtn');
+    btn.disabled=true; btn.textContent='[ DOWNLOADING... ]';
+    sp(10,'Starting...');
+    try {
+        if(detectedType==='spotify') {
+            log('Downloading from Spotify...','info');
+            sp(30,'Processing...');
+            const p=new URLSearchParams({url});
+            const r=await fetch('/api/download/spotify?'+p,{method:'POST'});
+            if(!r.ok){const e=await r.json();throw new Error(e.detail||'Failed');}
+            sp(80,'Preparing...');
+            let fn='track.mp3';
+            const d=r.headers.get('Content-Disposition');
+            if(d){const m=d.match(/filename\*=UTF-8''(.+?)$/)||d.match(/filename="?(.+?)"?$/);if(m)fn=decodeURIComponent(m[1]);}
+            const b=await r.blob();const bu=URL.createObjectURL(b);
+            const a=document.createElement('a');a.href=bu;a.download=fn;
+            document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(bu);
+            sp(100,'Done');log('Saved: '+fn,'success');
+        } else {
+            const fmt=document.getElementById('formatSelect').value;
+            const quality=fmt==='mp3'?document.getElementById('audioBitrate').value||'192':document.getElementById('qualitySelect').value||'1080';
+            log('YouTube -> '+fmt.toUpperCase()+' @ '+(fmt==='mp3'?quality+'kbps':quality+'p'),'info');
+            sp(30,'Downloading...');
+            const p=new URLSearchParams({url,format:fmt,quality});
+            const r=await fetch('/api/download/youtube?'+p,{method:'POST'});
+            if(!r.ok){const e=await r.json();throw new Error(e.detail||'Failed');}
+            sp(80,'Preparing...');
+            let fn='video.'+fmt;
+            const d=r.headers.get('Content-Disposition');
+            if(d){const m=d.match(/filename\*=UTF-8''(.+?)$/)||d.match(/filename="?(.+?)"?$/);if(m)fn=decodeURIComponent(m[1]);}
+            const b=await r.blob();const bu=URL.createObjectURL(b);
+            const a=document.createElement('a');a.href=bu;a.download=fn;
+            document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(bu);
+            sp(100,'Done');log('Saved: '+fn,'success');
+        }
+        setTimeout(hp,3000);
+    } catch(e) {
+        log('ERROR: '+e.message,'error');
+        hp();
+    } finally {
+        btn.disabled=false;
+        btn.textContent=detectedType==='spotify'?'[ DOWNLOAD MP3 ]':'[ DOWNLOAD ]';
+    }
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+    log('UniSave v1.0 ready. Paste a YouTube or Spotify URL.','system');
+    document.getElementById('urlInput').focus();
+});
+</script>
+</body>
+</html>
